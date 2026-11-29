@@ -1,0 +1,5 @@
+{
+  "version": "2.0",
+  "download": "https://github.com/ohamazin-creator/te-interval-calc/releases/latest/download/TE-Calculator-Setup.exe",
+  "note": "PC 설치형 프로그램의 최신 버전. 프로그램이 켜질 때 이 파일을 확인해서, 더 높은 버전이면 다운로드 알림을 띄운다. 새 설치 파일을 GitHub Releases에 올린 뒤 version 숫자만 올리면 된다."
+}
