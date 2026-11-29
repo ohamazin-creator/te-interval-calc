@@ -113,6 +113,44 @@
   }
   .help { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 10px; }
   .help code { background: var(--accent-soft); padding: 0 4px; border-radius: 3px; }
+
+  /* ---------- 탭 ---------- */
+  .tabs { display: flex; gap: 4px; margin-bottom: -1px; }
+  .tabs button {
+    flex: 1;
+    padding: 9px 0;
+    border: 1px solid var(--line);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    background: var(--bg);
+    color: var(--muted);
+    font-weight: bold;
+  }
+  .tabs button.active { background: var(--card); color: var(--accent); position: relative; }
+  .tabs + .card { border-top-left-radius: 0; border-top-right-radius: 0; }
+  [hidden] { display: none !important; }
+
+  /* ---------- 탭 2: 경과주수 ---------- */
+  :root { --od: #2563eb; --os: #059669; }
+  @media (prefers-color-scheme: dark) { :root { --od: #60a5fa; --os: #34d399; } }
+  .eg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .eye { font-weight: bold; font-size: 17px; margin-bottom: 4px; }
+  .od .eye { color: var(--od); }
+  .os .eye { color: var(--os); }
+  .eg input[type=text] { width: 100%; padding: 10px; font-size: 18px; text-align: center; border-width: 2px; }
+  .od input[type=text]:focus { outline: none; border-color: var(--od); }
+  .os input[type=text]:focus { outline: none; border-color: var(--os); }
+  .ebtns { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0; }
+  .ebtns button { padding: 12px 0; font-weight: bold; background: var(--accent); color: #fff; border: none; }
+  .ebtns button:hover { opacity: .9; background: var(--accent); }
+  .res { min-height: 56px; text-align: center; padding: 8px 4px; border-radius: 6px; background: var(--accent-soft); cursor: pointer; }
+  .res .big { font-size: 28px; font-weight: bold; }
+  .od .res .big { color: var(--od); }
+  .os .res .big { color: var(--os); }
+  .res .days { color: var(--muted); font-size: 13px; }
+  .res .err { color: var(--err); font-size: 14px; padding-top: 10px; }
+  #emsg { min-height: 20px; font-size: 13px; margin-top: 8px; color: var(--ok); }
+  #emsg.err { color: var(--err); }
 </style>
 </head>
 <body>
@@ -122,6 +160,13 @@
     <button class="small-btn" id="popup" title="EMR 옆에 띄워두기 좋은 작은 창으로 엽니다">작은 창으로 열기</button>
   </header>
 
+  <div class="tabs">
+    <button id="tabBtn1" class="active">날짜 계산</button>
+    <button id="tabBtn2">경과주수 계산</button>
+  </div>
+
+  <!-- ===== 탭 1: 날짜 계산 (기존 계산기, 그대로) ===== -->
+  <div id="tab1">
   <div class="card">
     <div class="row">
       <label for="le1">이전치료</label>
@@ -150,6 +195,30 @@
     <code>#2</code> → <code>#3</code> (횟수 +1), <code>4주차</code> <code>W4</code> <code>4wks</code> → 누른 주수로 바뀝니다.<br>
     입력한 내용은 이 컴퓨터의 브라우저 안에서만 계산되며 어디로도 전송되지 않습니다.
   </div>
+  </div>
+
+  <!-- ===== 탭 2: 경과주수 계산 ===== -->
+  <div id="tab2" hidden>
+  <div class="card">
+    <div class="eg">
+      <div class="od"><div class="eye">OD</div><input type="text" id="od" inputmode="decimal" autocomplete="off" placeholder="예) 26.9.30"></div>
+      <div class="os"><div class="eye">OS</div><input type="text" id="os" inputmode="decimal" autocomplete="off" placeholder="예) 26.10.14"></div>
+    </div>
+    <div class="ebtns">
+      <button id="eCalc">오늘(<span id="today"></span>) 기준 계산</button>
+    </div>
+    <div class="eg">
+      <div class="od"><div class="res" id="odRes" title="누르면 이 눈 결과만 복사"></div></div>
+      <div class="os"><div class="res" id="osRes" title="누르면 이 눈 결과만 복사"></div></div>
+    </div>
+    <div id="emsg"></div>
+  </div>
+  <div class="help">
+    지난 시술일(주사·수술 등)을 넣고 버튼(또는 Enter)을 누르면 <b>오늘까지 경과한 주수</b>가 나옵니다. 한 칸만 넣어도 됩니다.<br>
+    PC에서는 결과가 <b>자동으로 복사</b>됩니다: <code>OD 12w 3d, OS 8w 6d</code>. 결과 칸을 누르면 그 칸만 복사됩니다.<br>
+    계산 후 새 날짜를 치기 시작하면 이전 환자의 입력과 결과가 모두 지워집니다.
+  </div>
+  </div>
 </div>
 
 <script>
@@ -159,6 +228,11 @@
 // 그 앞(날짜 부분)과 뒤(메모 부분)로 나눠서 돌려준다.
 // 그런 글자가 없으면(날짜만 입력) 전체가 날짜, 메모는 빈칸.
 function seperateDate(txt) {
+  // 복사해 올 때 딸려 온 보이지 않는 글자와 앞 공백 제거
+  txt = txt.replace(/[\u200b\u200c\u200d\u2060\ufeff]/g, '').replace(/^\s+/, '');
+  // 날짜 중간의 띄어쓰기 허용: '2026.  08.26' → '2026.08.26'
+  // ('26.08. 22mg' 처럼 글자가 바로 붙은 숫자는 '일'로 보지 않는다)
+  txt = txt.replace(/^([0-9]{4}|[0-9]{2})\s*([./-])\s*([0-9]{1,2})\s*([./-])\s*([0-9]{1,2})(?=[^0-9A-Za-z]|$)/, '$1$2$3$4$5');
   const sp = ['.', '/', '-'];
   for (let i = 0; i < txt.length; i++) {
     const c = txt[i];
@@ -198,11 +272,18 @@ function numberSeperate(pre) {
 // #숫자는 치료횟수이므로 +1, 주차 표현의 숫자는 id 로 변경
 function weekOrMonth(post, id) {
   post = post.trim();
+  // 보이지 않는 글자, 전각 숫자, 자모가 분리된 '주/차/째'(맥에서 복사)를 보통 글자로
+  post = post.replace(/[\u200b\u200c\u200d\u2060\ufeff]/g, '');
+  post = post.replace(/[\uff10-\uff19]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  post = post.replace(/\u110c\u116e/g, '주').replace(/\u110e\u1161/g, '차').replace(/\u110d\u1162/g, '째');
   post = post.replace(/#(\d+)/g, (m, n) => '#' + (parseInt(n, 10) + 1));
   // (?:wks|ws|w|W|주차|주째|주)\d+  -> ws12, W3, 주차12
   // \d+(?:wks|ws|w|W|주차|주째|주)  -> 12wks, 3주, 12주차
   const pattern = /(?:wks|ws|w|W|주차|주째|주)\d+|\d+(?:wks|ws|w|W|주차|주째|주)/g;
   post = post.replace(pattern, (m) => m.replace(/\d+/g, String(id)));
+  // 띄어 쓴 주수: '14 주', '14 w', '14 weeks' ('#5 주사', '2 주사', '#14 w', '0.05 w' 는 건드리지 않음)
+  post = post.replace(/(^|[^#0-9.])([0-9]+)(\s+)(weeks?|wks?|ws?|주차|주째|주)(?=간|마다|후|뒤|[^A-Za-z0-9가-힣]|$)/gi,
+    (m, a, n, b, u) => a + id + b + u);
   return post;
 }
 
@@ -213,23 +294,79 @@ function addWeeks(y, m, d, weeks) {
   return `${two(fd.getFullYear() % 100)}.${two(fd.getMonth() + 1)}.${two(fd.getDate())}`;
 }
 
+// 날짜를 못 읽는 이유를 화면에 보여줄 문장으로 (문제 없으면 '')
+function failReason(history) {
+  const [pre, post] = seperateDate(history);
+  const [y, m, d] = numberSeperate(pre);
+  if (!/[0-9]/.test(pre)) {
+    return `맨 앞이 날짜가 아니에요 (첫 글자: "${(pre + post).slice(0, 1)}"). 26.09.22 처럼 날짜부터 적어주세요.`;
+  }
+  if (y === 0) {
+    const cnt = pre.replace(/[^0-9]/g, '').length;
+    return `날짜가 "${pre}"까지만 읽혔어요 (숫자 ${cnt}개). 26.09.22 나 260922 처럼 적어주세요.`;
+  }
+  if (m < 1 || m > 12) return `"${pre}"에서 월이 ${m}로 읽혔어요. 1~12월이어야 해요.`;
+  const chk = new Date(Date.UTC(y, m - 1, d));
+  if (d < 1 || chk.getUTCMonth() !== m - 1) return `${m}월 ${d}일은 없는 날짜예요.`;
+  return '';
+}
+
+// 메모에 바꿀 주수 표시가 있는지
+function hasWeek(history) {
+  const post = seperateDate(history)[1];
+  return weekOrMonth(post, 1) !== weekOrMonth(post, 2);
+}
+
 // 이전치료 문자열 + n주 → 다음치료 문자열 (못 읽으면 null)
 function nextTreatment(history, n) {
-  // 복사해 올 때 앞에 딸려 온 공백·탭·보이지 않는 글자 제거
-  history = history.replace(/^[\s\u200b\u200c\u200d\u2060\ufeff]+/, '');
-  const parts = seperateDate(history);
-  if (!parts) return null;
-  const [pre, post] = parts;
+  if (failReason(history)) return null;
+  const [pre, post] = seperateDate(history);
   const [y, m, d] = numberSeperate(pre);
-  if (y === 0 || m < 1 || m > 12 || d < 1 || d > 31) return null;
   return `${addWeeks(y, m, d, n)} ${weekOrMonth(post, n)}`.trimEnd(); // 메모가 없으면 끝 공백 제거
+}
+
+// 주사일 → 오늘까지 경과 {days, weeks, rest} (못 읽거나 미래면 {error})
+// today 를 안 주면 호출한 순간의 기기 날짜. 날짜만 UTC로 비교해 시간대·서머타임 영향 없음.
+function elapsed(text, today) {
+  // 앞뒤 공백·탭·보이지 않는 글자 제거 (복사해 올 때 딸려 오는 것)
+  text = text.replace(/^[\s\u200b\u200c\u200d\u2060\ufeff]+|[\s\u200b\u200c\u200d\u2060\ufeff]+$/g, '');
+  const [y, m, d] = numberSeperate(text);
+  if (!y) return { error: '날짜를 읽을 수 없어요' };
+  const inj = Date.UTC(y, m - 1, d);
+  const chk = new Date(inj);
+  if (chk.getUTCMonth() !== m - 1 || chk.getUTCDate() !== d) return { error: '없는 날짜예요' };
+  const t = today || new Date();
+  const days = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - inj) / 864e5);
+  if (days < 0) return { error: '미래 날짜예요' };
+  return { days, weeks: Math.floor(days / 7), rest: days % 7 };
 }
 
 // ==LOGIC END==
 
+// 클립보드에 복사하고 성공했는지(true/false) 돌려준다. 두 탭이 같이 쓴다.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    // 예전 방식 (일부 브라우저/환경용). 입력하던 칸의 커서는 그대로 돌려놓는다
+    const before = document.activeElement;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove();
+    if (before && before.focus) before.focus();
+    return ok;
+  }
+}
+
 // ---------- 화면 부분 (main.py 의 Window 클래스에 해당) ----------
 if (typeof document !== 'undefined') {
-  const VER = '1.3 (web)';
+  const VER = '1.5 (web)';
   const WEEKS = [4, 6, 8, 10, 12, 14, 16, 18, 20];
   const le1 = document.getElementById('le1');
   const le2 = document.getElementById('le2');
@@ -243,15 +380,6 @@ if (typeof document !== 'undefined') {
     msg.className = kind || '';
   }
 
-  async function copy(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (e) {
-      // 예전 방식 (일부 브라우저/환경용)
-      le2.select();
-      document.execCommand('copy');
-    }
-  }
 
   function markButton(n) {
     grid.querySelectorAll('button').forEach((b) => {
@@ -259,21 +387,30 @@ if (typeof document !== 'undefined') {
     });
   }
 
-  function run(n) {
+  let runNo = 0; // 복사 결과가 늦게 와도 마지막 계산의 안내만 보여주기 위한 번호
+
+  async function run(n) {
+    const my = ++runNo;
     if (!le1.value.trim()) {
       le2.value = '';
       show('이전치료 칸을 먼저 채워주세요.', 'err');
       return;
     }
-    const next = nextTreatment(le1.value, n);
-    if (!next) {
+    const reason = failReason(le1.value);
+    if (reason) {
       le2.value = '';
-      show('날짜를 읽을 수 없어요. 맨 앞에 26.09.22 처럼 날짜를 적어주세요.', 'err');
+      show(reason, 'err');
       return;
     }
+    const next = nextTreatment(le1.value, n);
+    const memo = next.slice(8).trim();
+    const note = memo && !hasWeek(le1.value) ? ' (주수 표시를 찾지 못해 주수는 바꾸지 않았어요)' : '';
     le2.value = next;
-    copy(next);
-    show(`${n}주 뒤로 계산했어요. 클립보드에 복사됨 ✓`, 'ok');
+    show(`${n}주 뒤로 계산했어요.${note}`, 'ok');
+    const ok = await copyText(next);
+    if (my !== runNo) return; // 그 사이 다시 계산했거나 입력이 바뀜
+    if (ok) show(`${n}주 뒤로 계산했어요. 클립보드에 복사됨 ✓${note}`, 'ok');
+    else show(`${n}주 뒤로 계산했지만 복사는 안 됐어요. 다음치료 칸을 직접 복사해 주세요.${note}`, 'err');
   }
 
   // 4~20주 버튼 만들기 (기타 칸 앞에 끼워 넣음)
@@ -296,6 +433,7 @@ if (typeof document !== 'undefined') {
     const n = parseInt(etc.value, 10) || 0;
     markButton(-1);
     if (n === 0) {
+      runNo++;
       le2.value = '';
       show('');
       return;
@@ -305,6 +443,7 @@ if (typeof document !== 'undefined') {
 
   // 이전치료를 바꾸면 이전 결과는 지움
   le1.addEventListener('input', () => {
+    runNo++;
     le2.value = '';
     markButton(-1);
     show('');
@@ -312,10 +451,112 @@ if (typeof document !== 'undefined') {
 
   // 작은 창으로 열기 (EMR 옆에 띄워두기용)
   document.getElementById('popup').addEventListener('click', () => {
-    window.open(location.href, 'weekcalc', 'width=520,height=360');
+    window.open(location.href, 'weekcalc', 'width=520,height=420');
   });
+  // PC 설치형 프로그램 안에서는 이미 작은 창이라 버튼을 숨김
+  if (navigator.userAgent.includes('TECalcDesktop')) {
+    document.getElementById('popup').hidden = true;
+  }
 
   le1.focus();
+}
+
+// ---------- 탭 2: 경과주수 화면 ----------
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const eyes = [['od', 'odRes'], ['os', 'osRes']];
+  const isPC = () => window.matchMedia('(pointer: fine)').matches; // 마우스 쓰는 기기에서만 자동 복사 (누를 때마다 확인)
+  let calculated = false; // 마지막 동작이 '계산'이었는지
+  window.lastCopied = ''; // 테스트 확인용
+
+  // 탭 전환
+  function showTab(n) {
+    $('tab1').hidden = n !== 1;
+    $('tab2').hidden = n !== 2;
+    $('tabBtn1').classList.toggle('active', n === 1);
+    $('tabBtn2').classList.toggle('active', n === 2);
+    (n === 1 ? $('le1') : $('od')).focus();
+  }
+  $('tabBtn1').addEventListener('click', () => showTab(1));
+  $('tabBtn2').addEventListener('click', () => showTab(2));
+
+  const two = (v) => String(v).padStart(2, '0');
+  function showToday() {
+    const t = new Date();
+    $('today').textContent = `${two(t.getFullYear() % 100)}.${two(t.getMonth() + 1)}.${two(t.getDate())}`;
+  }
+
+  function render(resId, r) {
+    const el = $(resId);
+    if (!r) { el.innerHTML = ''; return; }
+    el.innerHTML = r.error
+      ? `<div class="err">${r.error}</div>`
+      : `<div class="big">${r.weeks}w ${r.rest}d</div>`;
+  }
+
+  // 복사할 글 (한 줄): "OD 12w 3d, OS 8w 6d" — 오류·빈칸 칸은 뺀다
+  function clipText(results) {
+    return results
+      .filter(([, r]) => r && !r.error)
+      .map(([name, r]) => `${name} ${r.weeks}w ${r.rest}d`)
+      .join(', ');
+  }
+
+  let copyNo = 0;
+
+  async function copyAndShow(text) {
+    const my = ++copyNo;
+    window.lastCopied = text;
+    $('emsg').textContent = '';
+    $('emsg').className = '';
+    if (!isPC() || !text) return;
+    const ok = await copyText(text);
+    if (my !== copyNo) return;
+    $('emsg').textContent = ok ? `복사됨: ${text}` : `복사는 안 됐어요. 직접 복사해 주세요: ${text}`;
+    $('emsg').className = ok ? '' : 'err';
+  }
+
+  // today 는 테스트용. 평소에는 버튼 누른 순간의 오늘 날짜
+  function calc(today) {
+    showToday();
+    const results = [];
+    for (const [inId, resId] of eyes) {
+      const v = $(inId).value.trim();
+      const r = v ? elapsed(v, today) : null; // 빈칸이면 결과 없음
+      render(resId, r);
+      results.push([inId.toUpperCase(), r]);
+    }
+    calculated = true;
+    copyAndShow(clipText(results));
+  }
+  window.elapsedCalc = calc; // 테스트용
+
+  // 계산 후 새로 입력을 시작하면(새 환자) 양쪽 입력·결과를 모두 지운다
+  function clearAll() {
+    copyNo++;
+    for (const [i, r] of eyes) { $(i).value = ''; render(r, null); }
+    $('emsg').textContent = '';
+    calculated = false;
+  }
+
+  for (const [inId, resId] of eyes) {
+    const input = $(inId);
+    input.addEventListener('focus', () => { if (!calculated) input.select(); }); // 계산 전: 전체 선택
+    input.addEventListener('beforeinput', () => { if (calculated) clearAll(); }); // 계산 후 첫 글자: 새 환자
+    input.addEventListener('input', () => { copyNo++; render(resId, null); $('emsg').textContent = ''; });
+    input.addEventListener('keydown', (e) => { 
+      if (e.key !== 'Enter') return;
+      e.preventDefault(); // Enter 가 '새 글자 입력'으로 처리되어 결과가 지워지는 것 방지
+      calc();
+    });
+    // 결과 칸을 누르면 그 칸만 복사
+    $(resId).addEventListener('click', () => {
+      const v = input.value.trim();
+      if (v) copyAndShow(clipText([[inId.toUpperCase(), elapsed(v)]]));
+    });
+  }
+  $('eCalc').addEventListener('click', () => calc());
+  showToday();
 }
 </script>
 </body>
