@@ -366,7 +366,7 @@ async function copyText(text) {
 
 // ---------- 화면 부분 (main.py 의 Window 클래스에 해당) ----------
 if (typeof document !== 'undefined') {
-  const VER = '1.5 (web)';
+  const VER = '1.6 (web)';
   const WEEKS = [4, 6, 8, 10, 12, 14, 16, 18, 20];
   const le1 = document.getElementById('le1');
   const le2 = document.getElementById('le2');
@@ -448,6 +448,15 @@ if (typeof document !== 'undefined') {
     markButton(-1);
     show('');
   });
+
+  // 이전치료 칸을 클릭하면 기존 글 전체 선택 → 바로 붙여넣으면 새 내용으로 바뀜
+  // (이미 칸 안에 있을 때 다시 클릭하면 평소처럼 커서만 옮겨서 일부 수정 가능)
+  let le1JustFocused = false;
+  le1.addEventListener('focus', () => { le1.select(); le1JustFocused = true; });
+  le1.addEventListener('mouseup', (e) => {
+    if (le1JustFocused) { e.preventDefault(); le1JustFocused = false; } // 마우스를 떼면서 선택이 풀리는 것 막기
+  });
+  le1.addEventListener('blur', () => { le1JustFocused = false; });
 
   // 작은 창으로 열기 (EMR 옆에 띄워두기용)
   document.getElementById('popup').addEventListener('click', () => {
